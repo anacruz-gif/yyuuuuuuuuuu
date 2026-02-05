@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Sistema de Control - Vida Nueva</title>
+
+<style>
+/* =========================
+   ESTILO PERSONALIZADO ROSA
+========================= */
+body {
+    background: #ffe6f2; /* Fondo rosado claro */
+    font-family: "Segoe UI", Arial, sans-serif;
+    color: #4a4a4a;
+    margin: 0;
+    text-align: center;
+}
+
+/* ---------- Encabezado ---------- */
+.header {
+    background: #ff85a2; /* Rosa más intenso */
+    padding: 30px;
+    border-bottom: 5px solid #ff4d7d;
+    color: white;
+}
+
+.header h1 {
+    margin: 5px;
+    font-size: 24px;
+    text-shadow: 1px 1px 2px rgba(0,0,0,0.2);
+}
+
+.header h2 {
+    margin: 5px;
+    font-size: 18px;
+    font-weight: normal;
+}
+
+/* ---------- Secciones ---------- */
+.section {
+    background: white;
+    width: 85%;
+    max-width: 600px;
+    margin: 30px auto;
+    padding: 25px;
+    border-radius: 20px;
+    box-shadow: 0 8px 20px rgba(255, 133, 162, 0.2);
+}
+
+h2.titulo-central {
+    color: #ff4d7d;
+    margin-top: 30px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+
+/* ---------- LEDs ---------- */
+.led-panel {
+    display: flex;
+    justify-content: center;
+    gap: 60px;
+    margin-top: 20px;
+}
+
+.led {
+    width: 100px;
+    height: 100px;
+    border-radius: 50%;
+    background: #eeeeee;
+    border: 4px solid #ddd;
+    transition: 0.3s;
+    margin-bottom: 10px;
+}
+
+/* Encendidos */
+.green-on {
+    background: #4caf50;
+    box-shadow: 0 0 25px #4caf50;
+    border-color: #2e7d32;
+}
+
+.red-on {
+    background: #f44336;
+    box-shadow: 0 0 25px #f44336;
+    border-color: #c62828;
+}
+
+.label {
+    font-weight: bold;
+    font-size: 14px;
+    color: #777;
+}
+
+/* ---------- Botón ---------- */
+button {
+    padding: 15px 35px;
+    background: #ff4d7d;
+    color: white;
+    border: none;
+    border-radius: 30px;
+    font-size: 16px;
+    font-weight: bold;
+    cursor: pointer;
+    transition: 0.3s;
+    box-shadow: 0 4px 10px rgba(255, 77, 125, 0.3);
+}
+
+button:hover {
+    background: #ff1a53;
+    transform: scale(1.05);
+}
+
+/* ---------- Estado BT ---------- */
+.estado {
+    margin-top: 15px;
+    font-weight: bold;
+    color: #ff4d7d;
+}
+</style>
+</head>
+
+<body>
+
+<div class="header">
+    <h1>INSTITUTO TECNOLOGICO UNIVERSITARIO VIDA NUEVA</h1>
+    <h2><strong>NOMBRE:</strong> ANA CRUZ, JOSE ROMERO</h2>
+</div>
+
+<h2 class="titulo-central">SISTEMA DE CONTROL DE UNA ELECTROVALVULA</h2>
+
+<div class="section">
+    <div class="led-panel">
+        <div>
+            <div id="ledVerde" class="led"></div>
+            <div class="label">ACTIVADA</div>
+        </div>
+
+        <div>
+            <div id="ledRojo" class="led"></div>
+            <div class="label">DESACTIVADA</div>
+        </div>
+    </div>
+</div>
+
+<div class="section">
+    <h3>Conexión Bluetooth</h3>
+    <p>Presiona el botón para sincronizar con el ESP32</p>
+    <button onclick="conectar()">CONECTAR DISPOSITIVO</button>
+    <div id="estadoBT" class="estado">Estado: Desconectado</div>
+</div>
+
+
+<script>
+/* =========================
+   LÓGICA DE CONTROL
+========================= */
+let device, characteristic;
+
+const ledVerde = document.getElementById("ledVerde");
+const ledRojo  = document.getElementById("ledRojo");
+const estadoBT = document.getElementById("estadoBT");
+
+const SERVICE_UUID = "6e400001-b5a3-f393-e0a9-e50e24dcca9e";
+const TX_UUID = "6e400003-b5a3-f393-e0a9-e50e24dcca9e";
+
+async function conectar(){
+    try {
+        device = await navigator.bluetooth.requestDevice({
+            filters:[{ name:'ESP32_VALVULA' }],
+            optionalServices:[SERVICE_UUID]
+        });
+
+        const server = await device.gatt.connect();
+        const service = await server.getPrimaryService(SERVICE_UUID);
+        characteristic = await service.getCharacteristic(TX_UUID);
+
+        await characteristic.startNotifications();
+        characteristic.addEventListener('characteristicvaluechanged', recibirDato);
+
+        estadoBT.innerText = "Estado: Conectado";
+        estadoBT.style.color = "#4caf50";
+
+        device.addEventListener('gattserverdisconnected', () => {
+            estadoBT.innerText = "Estado: Desconectado";
+            estadoBT.style.color = "#ff4d7d";
+        });
+    } catch (error) {
+        console.log("Error de conexión: " + error);
+    }
+}
+
+function recibirDato(event){
+    const data = new TextDecoder().decode(event.target.value);
+    if(data === "VALVULA:ON"){
+        activar();
+    }
+    else if(data === "VALVULA:OFF"){
+        desactivar();
+    }
+}
+
+function activar(){
+    ledVerde.classList.add("green-on");
+    ledRojo.classList.remove("red-on");
+}
+
+function desactivar(){
+    ledRojo.classList.add("red-on");
+    ledVerde.classList.remove("green-on");
+}
+</script>
+
+</body>
+</html>
